@@ -20,10 +20,10 @@ use crate::transaction::{
     v7::{CoinbaseError, ValueDeltas},
 };
 
-/// The height at which [`network`] activates NU7.1.
-const NU7_1: u32 = 12;
+/// The height at which [`network`] activates NU8.
+const NU8: u32 = 12;
 
-/// A local network that activates every upgrade by height 11, and NU7.1 at [`NU7_1`].
+/// A local network that activates every upgrade by height 11, and NU8 at [`NU8`].
 fn network() -> LocalNetwork {
     let at = |h: u32| Some(BlockHeight::from_u32(h));
     LocalNetwork {
@@ -38,7 +38,7 @@ fn network() -> LocalNetwork {
         nu6_2: at(9),
         nu6_3: at(10),
         nu7: at(11),
-        nu7_1: at(NU7_1),
+        nu8: at(NU8),
     }
 }
 
@@ -57,7 +57,7 @@ fn standard(ironwood_anchor: Option<orchard::Anchor>) -> BuildConfig {
 fn round_trip(tx: &Transaction) -> Transaction {
     let mut bytes = Vec::new();
     tx.write(&mut bytes).unwrap();
-    let parsed = Transaction::read(&bytes[..], BranchId::Nu7_1).unwrap();
+    let parsed = Transaction::read(&bytes[..], BranchId::Nu8).unwrap();
     assert_eq!(parsed.txid(), tx.txid());
     parsed
 }
@@ -73,10 +73,10 @@ fn delta_sum(tx: &Transaction) -> i64 {
 
 #[test]
 fn builder_makes_v7_only_on_request() {
-    // Without a request, the builder keeps the oldest format NU7.1 accepts.
+    // Without a request, the builder keeps the oldest format NU8 accepts.
     let mut legacy = Builder::new(
         network(),
-        NU7_1.into(),
+        NU8.into(),
         BuildConfig::Coinbase { miner_data: None },
     );
     legacy
@@ -87,13 +87,13 @@ fn builder_makes_v7_only_on_request() {
         .unwrap();
     assert_eq!(build_coinbase(legacy).unwrap().version(), TxVersion::V6);
 
-    let mut builder = Builder::new(network(), NU7_1.into(), standard(None));
+    let mut builder = Builder::new(network(), NU8.into(), standard(None));
     builder
         .propose_version::<Infallible>(TxVersion::V7)
         .unwrap();
 
-    // Before NU7.1, v7 is not valid.
-    let mut early = Builder::new(network(), (NU7_1 - 1).into(), standard(None));
+    // Before NU8, v7 is not valid.
+    let mut early = Builder::new(network(), (NU8 - 1).into(), standard(None));
     assert_matches!(
         early.propose_version::<Infallible>(TxVersion::V7),
         Err(Error::TargetIncompatible(
@@ -112,13 +112,13 @@ fn v7_builder_rejects_an_expiry_height_above_the_limit() {
     let too_high = limit + 1;
 
     let mut early =
-        Builder::new(network(), NU7_1.into(), standard(None)).with_expiry_height(too_high);
+        Builder::new(network(), NU8.into(), standard(None)).with_expiry_height(too_high);
     assert_matches!(
         early.propose_version::<Infallible>(TxVersion::V7),
         Err(Error::InvalidExpiryHeight { expiry_height }) if expiry_height == too_high
     );
 
-    let mut builder = Builder::new(network(), NU7_1.into(), standard(None));
+    let mut builder = Builder::new(network(), NU8.into(), standard(None));
     builder
         .propose_version::<Infallible>(TxVersion::V7)
         .unwrap();
@@ -131,7 +131,7 @@ fn v7_builder_rejects_an_expiry_height_above_the_limit() {
     );
 
     let mut at_limit =
-        Builder::new(network(), NU7_1.into(), standard(None)).with_expiry_height(limit);
+        Builder::new(network(), NU8.into(), standard(None)).with_expiry_height(limit);
     at_limit
         .propose_version::<Infallible>(TxVersion::V7)
         .unwrap();
@@ -154,7 +154,7 @@ fn transparent_v7_transaction_balances_and_signs() {
         sighash::{SignableInput, signature_hash},
     };
 
-    let mut builder = Builder::new(network(), NU7_1.into(), standard(None));
+    let mut builder = Builder::new(network(), NU8.into(), standard(None));
     builder
         .propose_version::<Infallible>(TxVersion::V7)
         .unwrap();
@@ -294,7 +294,7 @@ fn transparent_v7_transaction_balances_and_signs() {
 }
 
 /// The builder writes a post-quantum output into the transparent bundle of a v7
-/// transaction, which it selects on its own at NU7.1 and requires. The output carries the
+/// transaction, which it selects on its own at NU8 and requires. The output carries the
 /// format, the scheme and the commitment as fields, survives a wire round trip, and takes
 /// the outpoint after the legacy transparent outputs.
 #[cfg(all(feature = "transparent-inputs", feature = "pq"))]
@@ -310,7 +310,7 @@ fn v7_builder_creates_a_post_quantum_output() {
 
     let commitment = [9u8; 32];
     let parameters = ParameterSet::Bonsai;
-    let mut builder = Builder::new(network(), NU7_1.into(), standard(None));
+    let mut builder = Builder::new(network(), NU8.into(), standard(None));
 
     let mut signing_set = TransparentSigningSet::new();
     let tsk = AccountPrivKey::from_seed(&network(), &[0u8; 32], AccountId::ZERO).unwrap();
@@ -450,7 +450,7 @@ fn v7_builder_signs_a_post_quantum_spend_beside_a_transparent_one() {
         ),
     ];
 
-    let mut builder = Builder::new(network(), NU7_1.into(), standard(None));
+    let mut builder = Builder::new(network(), NU8.into(), standard(None));
     builder
         .add_transparent_p2pkh_input(pubkey, OutPoint::new([1; 32], 0), transparent_coin.clone())
         .unwrap();
@@ -643,7 +643,7 @@ fn v7_builder_refuses_a_repeated_post_quantum_outpoint() {
         pq_key(3).1,
     );
     let outpoint = OutPoint::new([2; 32], 0);
-    let mut builder = Builder::new(network(), NU7_1.into(), standard(None));
+    let mut builder = Builder::new(network(), NU8.into(), standard(None));
     builder
         .add_transparent_pq_input::<Infallible>(pq_key(3).0, outpoint.clone(), coin)
         .unwrap();
@@ -671,7 +671,7 @@ fn v7_coinbase_may_pay_but_not_spend_a_post_quantum_output() {
     use crate::transaction::v7::PqTxOut;
     use ::transparent::{bundle::OutPoint, pq::ParameterSet};
 
-    let height = BlockHeight::from_u32(NU7_1);
+    let height = BlockHeight::from_u32(NU8);
     let (key, commitment) = pq_key(3);
     let mut builder = Builder::new(network(), height, BuildConfig::V7Coinbase(v7_coinbase(0)));
     builder
@@ -711,7 +711,7 @@ fn v7_rejects_a_spend_that_pays_only_the_fee() {
     };
     let mut signing_set = TransparentSigningSet::new();
     let pubkey = signing_set.add_key(secp256k1::SecretKey::from_secret_bytes([1; 32]).unwrap());
-    let mut builder = Builder::new(network(), NU7_1.into(), standard(None));
+    let mut builder = Builder::new(network(), NU8.into(), standard(None));
     builder
         .propose_version::<Infallible>(TxVersion::V7)
         .unwrap();
@@ -779,7 +779,7 @@ fn shielding_v7_transaction_signs_each_signature_over_its_own_digest() {
 
     let mut builder = Builder::new(
         network(),
-        NU7_1.into(),
+        NU8.into(),
         BuildConfig::Standard {
             sapling_anchor: None,
             orchard_anchor: Some(orchard_path.root(orchard_note.commitment().into())),
@@ -853,10 +853,9 @@ fn shielding_v7_transaction_signs_each_signature_over_its_own_digest() {
     let orchard_sighashes = prepared
         .shielded_sighashes(ShieldedBundleType::Orchard)
         .unwrap();
-    let circuit =
-        orchard::bundle_version_for_branch(BranchId::Nu7_1, ::orchard::ValuePool::Ironwood)
-            .unwrap()
-            .circuit_version();
+    let circuit = orchard::bundle_version_for_branch(BranchId::Nu8, ::orchard::ValuePool::Ironwood)
+        .unwrap()
+        .circuit_version();
     let vk = ::orchard::circuit::VerifyingKey::build(circuit);
     let validates = |sighashes: &dyn Fn(&mut BatchValidator<'_>)| {
         let mut validator = BatchValidator::new(&vk);
@@ -907,7 +906,7 @@ fn miner_reward(fees: u64, nsm: u64) -> u64 {
 }
 
 fn coinbase_builder(config: V7CoinbaseConfig, paid: u64) -> Builder<LocalNetwork, ()> {
-    let mut builder = Builder::new(network(), NU7_1.into(), BuildConfig::V7Coinbase(config));
+    let mut builder = Builder::new(network(), NU8.into(), BuildConfig::V7Coinbase(config));
     builder
         .add_transparent_output(
             &TransparentAddress::PublicKeyHash([7; 20]),
@@ -935,10 +934,10 @@ fn v7_coinbase_states_its_block_and_balances() {
 
     assert_eq!(tx.version(), TxVersion::V7);
     assert!(tx.is_coinbase());
-    assert_eq!(tx.expiry_height(), BlockHeight::from_u32(NU7_1));
+    assert_eq!(tx.expiry_height(), BlockHeight::from_u32(NU8));
     assert!(tx.transparent_bundle().unwrap().vin.is_empty());
     let coinbase = tx.coinbase_bundle().unwrap();
-    assert_eq!(coinbase.block_height(), BlockHeight::from_u32(NU7_1));
+    assert_eq!(coinbase.block_height(), BlockHeight::from_u32(NU8));
     assert_eq!(coinbase.coinbase_data(), b"zakura");
     assert_eq!(
         tx.v7_fields().unwrap().value_deltas,
@@ -1007,7 +1006,7 @@ fn v7_coinbase_checks_the_total_value_of_sapling_outputs() {
             Zatoshis::ZERO,
             Zatoshis::ZERO,
         );
-        let mut builder = Builder::new(network(), NU7_1.into(), BuildConfig::V7Coinbase(config));
+        let mut builder = Builder::new(network(), NU8.into(), BuildConfig::V7Coinbase(config));
         for amount in [MAX_MONEY - 1, last_output] {
             builder
                 .add_sapling_output::<Infallible>(
@@ -1049,10 +1048,10 @@ fn v7_coinbase_builder_rejects_inconsistent_inputs() {
         Err(Error::V7Coinbase(CoinbaseError::CoinbaseDataTooLong))
     );
 
-    // Before NU7.1 a v7 coinbase transaction is not valid.
+    // Before NU8 a v7 coinbase transaction is not valid.
     let early = Builder::new(
         network(),
-        (NU7_1 - 1).into(),
+        (NU8 - 1).into(),
         BuildConfig::V7Coinbase(v7_coinbase(fees)),
     );
     assert_matches!(
@@ -1067,7 +1066,7 @@ fn v7_coinbase_builder_rejects_inconsistent_inputs() {
     // The coinbase configuration fixes the version.
     let mut legacy = Builder::new(
         network(),
-        NU7_1.into(),
+        NU8.into(),
         BuildConfig::Coinbase { miner_data: None },
     );
     assert_matches!(
@@ -1170,7 +1169,7 @@ fn shielded_coinbase_payouts_are_publicly_recoverable() {
         BuildConfig::Coinbase { miner_data: None },
         BuildConfig::V7Coinbase(v7_coinbase(0)),
     ] {
-        let mut builder = Builder::new(network(), NU7_1.into(), config);
+        let mut builder = Builder::new(network(), NU8.into(), config);
         builder
             .add_sapling_output::<Infallible>(
                 Some(OutgoingViewingKey([1; 32])),
@@ -1259,7 +1258,7 @@ fn v7_coinbase_with_ironwood_reward_verifies() {
         .shielded_sighashes(ShieldedBundleType::Ironwood)
         .unwrap();
     let vk = ::orchard::circuit::VerifyingKey::build(
-        orchard::bundle_version_for_branch(BranchId::Nu7_1, ::orchard::ValuePool::Ironwood)
+        orchard::bundle_version_for_branch(BranchId::Nu8, ::orchard::ValuePool::Ironwood)
             .unwrap()
             .circuit_version(),
     );
@@ -1275,7 +1274,7 @@ fn v7_coinbase_with_ironwood_reward_verifies() {
 fn pczt_supports_transparent_only_v7_without_pq() {
     let fee_rule = crate::transaction::fees::zip317::FeeRule::standard();
     let v7_builder = || {
-        let mut builder = Builder::new(network(), NU7_1.into(), standard(None));
+        let mut builder = Builder::new(network(), NU8.into(), standard(None));
         builder
             .propose_version::<Infallible>(TxVersion::V7)
             .unwrap();
@@ -1336,7 +1335,7 @@ fn pczt_does_not_support_v7_shielded_or_coinbase_parts() {
     let fee_rule = crate::transaction::fees::zip317::FeeRule::standard();
     let mut builder = Builder::new(
         network(),
-        NU7_1.into(),
+        NU8.into(),
         standard(Some(::orchard::Anchor::empty_tree())),
     );
     builder
@@ -1361,7 +1360,7 @@ fn pczt_does_not_support_v7_shielded_or_coinbase_parts() {
 
     let coinbase = Builder::new(
         network(),
-        NU7_1.into(),
+        NU8.into(),
         BuildConfig::V7Coinbase(v7_coinbase(0)),
     );
     assert_matches!(
@@ -1394,7 +1393,7 @@ fn v7_builder_returns_mixed_sapling_anchors() {
     assert_ne!(spends[0].1.root(), spends[1].1.root());
     let mut builder = Builder::new(
         network(),
-        NU7_1.into(),
+        NU8.into(),
         BuildConfig::Standard {
             sapling_anchor: Some(spends[0].1.root().into()),
             orchard_anchor: None,
@@ -1460,7 +1459,7 @@ fn sapling_spends_sign_their_own_digests() {
 
     let mut builder = Builder::new(
         network(),
-        NU7_1.into(),
+        NU8.into(),
         BuildConfig::Standard {
             sapling_anchor: Some(witness0.root().into()),
             orchard_anchor: None,
@@ -1557,7 +1556,7 @@ mod pq_external_signing {
         value::Zatoshis,
     };
 
-    use super::{NU7_1, network, pq_key, round_trip, standard};
+    use super::{NU8, network, pq_key, round_trip, standard};
     use crate::transaction::{
         Transaction,
         builder::{
@@ -1595,7 +1594,7 @@ mod pq_external_signing {
             Zatoshis::const_from_u64(50_000),
             TransparentAddress::from_pubkey(&pubkey).script().into(),
         );
-        let mut builder = Builder::new(network(), NU7_1.into(), standard(None));
+        let mut builder = Builder::new(network(), NU8.into(), standard(None));
         builder
             .add_transparent_p2pkh_input(
                 pubkey,
@@ -1937,7 +1936,7 @@ mod pq_external_signing {
         // request has a different digest.
         let (builder, signing_set, _) = builder([true, true]);
         let other = builder
-            .with_expiry_height((NU7_1 + 100).into())
+            .with_expiry_height((NU8 + 100).into())
             .mock_build_for_pq_signing(&signing_set, &[], &[], StdRng::seed_from_u64(1))
             .unwrap();
 
@@ -2015,7 +2014,7 @@ mod pq_external_signing {
             ParameterSet::Bonsai,
             commitment,
         );
-        let mut builder = Builder::new(network(), NU7_1.into(), standard(None));
+        let mut builder = Builder::new(network(), NU8.into(), standard(None));
         let other_key = pq_key(4).0.public_key();
         for wrong in [&other_key[..], &other_key[..32], &[][..]] {
             assert_matches!(

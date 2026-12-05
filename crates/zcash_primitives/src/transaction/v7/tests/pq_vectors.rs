@@ -28,19 +28,19 @@ use crate::transaction::{
 /// The legacy-only transaction, as written on the wire. It is the same in builds with and
 /// without the `pq` feature.
 const LEGACY_TX: &str = concat!(
-    "07000080f7fffffffeffffff0000000064000000020000f40100000000000005000cfeffffffffff",
+    "07000080f7ffffff9230e1420000000064000000020000f40100000000000005000cfeffffffffff",
     "ff010000400101010101010101010101010101010101010101010101010101010101010101010000",
     "0000ffffffff022c010000000000000152c800000000000000015300000100000401000151",
 );
 /// The legacy-only transaction's identifier, in its internal byte order.
-const LEGACY_TXID: &str = "9d5a138d928cf8754b9ff5c0c9747c700d0b57c49512a93427f33f8789747678";
+const LEGACY_TXID: &str = "788152f36f7d06689b4fc27f37d1a65161f7776423136983e002a6636beb34b7";
 /// The legacy-only transaction's authorizing data commitment.
 const LEGACY_AUTH_COMMITMENT: &str =
-    "70ed526f21f5e2c2cd4f8025f0f1f748b0e99facea809eb10dfc561c72978d41";
+    "33c94ced49250111183486755a69939f5f54189411efe54780252bccae38d8ef";
 
 /// The mixed transaction, as written on the wire.
 const MIXED_TX: &str = concat!(
-    "07000080f7fffffffeffffff0000000064000000020000e803000000000000050018fcffffffffff",
+    "07000080f7ffffff9230e1420000000064000000020000e803000000000000050018fcffffffffff",
     "ff010000e40101010101010101010101010101010101010101010101010101010101010101010000",
     "0000ffffffff022c010000000000000152c800000000000000015302020202020202020202020202",
     "020202020202020202020202020202020202020205000000feffffff030303030303030303030303",
@@ -51,14 +51,14 @@ const MIXED_TX: &str = concat!(
 );
 
 /// The mixed transaction's identifier, in its internal byte order.
-const MIXED_TXID: &str = "830d75f152edd68acbe59f9577992684914acec8f03832723931bb854fb2f54d";
+const MIXED_TXID: &str = "83b9cc1f347410e85c8827e90e177a308a98b586ffb46d6ea6fc7ac0f989c332";
 /// The mixed transaction's `transparent_effects_digest`.
 const TRANSPARENT_EFFECTS_DIGEST: &str =
     "e82091e2bf5277e1f455e40b30b42acc9e317989df1a155f679696b262a8f0f0";
 
 /// The mixed transaction's authorizing data commitment.
 const MIXED_AUTH_COMMITMENT: &str =
-    "3eb754f03274c82a03811d520fc8378d6cd411fd5a7b8b5d3ff4eaafc8e52b10";
+    "e16e06a5559c5f800ee83904db357cdeddcca2d5eba2bc173a551cd750438f07";
 /// The mixed transaction's `transparent_auth_digest`.
 const TRANSPARENT_AUTH_DIGEST: &str =
     "8210924fcf12cf45eba47ea510900c4fa54f999785a212f664e0d57a66e25677";
@@ -67,7 +67,7 @@ const TRANSPARENT_AUTH_DIGEST: &str =
 /// outputs, with no legacy inputs or outputs, so its legacy digests are taken over empty
 /// lists.
 const PQ_ONLY_TX: &str = concat!(
-    "07000080f7fffffffeffffff0000000064000000020000f40100000000000005000cfeffffffffff",
+    "07000080f7ffffff9230e1420000000064000000020000f40100000000000005000cfeffffffffff",
     "ff010000a80000020202020202020202020202020202020202020202020202020202020202020202",
     "05000000feffffff0303030303030303030303030303030303030303030303030303030303030303",
     "01000000000000000290010000000000000001111111111111111111111111111111111111111111",
@@ -80,7 +80,7 @@ const PQ_ONLY_TX: &str = concat!(
 /// a legacy input is the simplest source, so a transaction with PQ outputs and no legacy
 /// entry at all is left to the PQ-only vector.
 const PQ_OUTPUTS_TX: &str = concat!(
-    "07000080f7fffffffeffffff0000000064000000020000640000000000000005009cffffffffffff",
+    "07000080f7ffffff9230e1420000000064000000020000640000000000000005009cffffffffffff",
     "ff010000800101010101010101010101010101010101010101010101010101010101010101010000",
     "0000ffffffff00000290010000000000000001555555555555555555555555555555555555555555",
     "5555555555555555555555f401000000000000000166666666666666666666666666666666666666",
@@ -90,7 +90,7 @@ const PQ_OUTPUTS_TX: &str = concat!(
 /// The mixed transaction in the earlier framing, with its PQ lists in bundle type 7 and
 /// its own PQ value pool delta.
 const BUNDLE_7_TX: &str = concat!(
-    "07000080f7fffffffeffffff0000000064000000030000f401000000000000050018fcffffffffff",
+    "07000080f7ffffff9230e1420000000064000000030000f401000000000000050018fcffffffffff",
     "ff0700f4010000000000000200003e01010101010101010101010101010101010101010101010101",
     "010101010101010100000000ffffffff022c010000000000000152c80000000000000001530700a6",
     "02020202020202020202020202020202020202020202020202020202020202020205000000feffff",
@@ -101,7 +101,7 @@ const BUNDLE_7_TX: &str = concat!(
 );
 
 fn read(hex_tx: &str) -> corez::io::Result<Transaction> {
-    Transaction::read(&hex::decode(hex_tx).unwrap()[..], BranchId::Nu7_1)
+    Transaction::read(&hex::decode(hex_tx).unwrap()[..], BranchId::Nu8)
 }
 
 fn envelope(hex_tx: &str) -> Envelope {
@@ -192,7 +192,7 @@ fn a_bundle_7_entry_does_not_parse_in_any_build() {
         .unwrap()
         .write(&mut bytes)
         .unwrap();
-    unregistered(Transaction::read(&bytes[..], BranchId::Nu7_1).unwrap_err());
+    unregistered(Transaction::read(&bytes[..], BranchId::Nu8).unwrap_err());
 }
 
 /// Without the `pq` feature a transparent bundle with a PQ input or output does not
@@ -226,7 +226,7 @@ fn a_pq_input_or_output_does_not_decode_without_the_feature() {
             .unwrap()
             .write(&mut bytes)
             .unwrap();
-        needs_pq(Transaction::read(&bytes[..], BranchId::Nu7_1).unwrap_err());
+        needs_pq(Transaction::read(&bytes[..], BranchId::Nu8).unwrap_err());
     }
 
     // Nor can the envelope digest the transparent payload, so `Envelope::txid` fails on
@@ -306,27 +306,27 @@ mod with_pq {
     /// framing pinned the same value as its type 7 bundle's auth digest.
     const PQ_AUTH_DIGEST: &str = "94fb1f8d02c45fcff643ceeb213254a9feb0d2983465849c5002e9c41bacc1ae";
     /// The PQ-only transaction's identifier, in its internal byte order.
-    const PQ_ONLY_TXID: &str = "0882c03df226d09bba3a6726766fa9a9918c33fb0097454b1c7bf2773a2ecfe1";
+    const PQ_ONLY_TXID: &str = "e2578583ffbb879b4268827a86cc5397aebbd8e20d0a744871d9f0a5be9777aa";
     /// The PQ-only transaction's authorizing data commitment.
     const PQ_ONLY_AUTH_COMMITMENT: &str =
-        "98b82f3cfa99d000d9f197b7d0143c55ead49cfbd52480eaaab79d03f6210db1";
+        "9939e5e4801f5781d2fbb4151bf867ef97f8a87f31420e5412dc5d00976b43d2";
     /// The digest that the signatures of each of the PQ-only transaction's PQ inputs sign,
     /// in input order.
     const PQ_ONLY_SIGHASHES: [&str; 2] = [
-        "de4f9cb9639acb60d1e07ad950e6d8685e1d1e261612c014b83abcba1f99da67",
-        "e036a21c410f80f0aac8a701ca0416725f81c95b2ee2bc52887b2b5ce6e00fd0",
+        "162eaaff8b6a07cb87651e49374f5d2d6d6af863943c10703fcae5ff0ebd4252",
+        "5eb4622ce4817e03d9d7986da4c2718fd590cdca5d82b20546abe1e287b15e84",
     ];
     /// The PQ-outputs transaction's identifier, in its internal byte order.
     const PQ_OUTPUTS_TXID: &str =
-        "3084b934dc9b4b04281bf773ba1017dedd1e5e9a50cc3aa637139bdaebcd32ff";
+        "59431f96210eada4958b6201d975e8ff6ec8647286b8b4823e41d91935e25f2e";
     /// The PQ-outputs transaction's authorizing data commitment. It has no PQ inputs and
     /// the legacy-only transaction's one legacy input, so it is that transaction's
     /// commitment.
     const PQ_OUTPUTS_AUTH_COMMITMENT: &str = LEGACY_AUTH_COMMITMENT;
     /// The digest that the signatures of each PQ input sign, in input order.
     const PQ_SIGHASHES: [&str; 2] = [
-        "a8f1d234eccfd54ab92c739fa5f74069d20c3ac51607120e7504e4cd2c184e25",
-        "1ae8e1369f49d5af44acb19386f92ce4d902f19ed9db127c022b2e7ca5ce4a37",
+        "ce48f67aa2449971f51f44a3829ddae8e009f8c909f480777591593b1c1f411d",
+        "e9f5adf481d2b1c05e7284aeb43e3d96f770eb3dad6a4c54a4217f482787c0f6",
     ];
 
     fn zat(value: u64) -> Zatoshis {
@@ -436,7 +436,7 @@ mod with_pq {
         fields.value_deltas.transparent = ZatBalance::const_from_i64(spent - created);
         fields.value_deltas.fee = ZatBalance::const_from_i64(created - spent);
         TransactionData::from_parts_v7_with_pq(
-            BranchId::Nu7_1,
+            BranchId::Nu8,
             0,
             100u32.into(),
             legacy,
@@ -448,7 +448,7 @@ mod with_pq {
         )
         .expect("the vector's deltas balance")
         .freeze()
-        .expect("a v7 transaction under NU7.1 can be identified")
+        .expect("a v7 transaction under NU8 can be identified")
     }
 
     #[test]
@@ -645,7 +645,7 @@ mod with_pq {
     #[test]
     fn the_mixed_vector_round_trips() {
         let bytes = hex::decode(MIXED_TX).unwrap();
-        let parsed = Transaction::read(&bytes[..], BranchId::Nu7_1).unwrap();
+        let parsed = Transaction::read(&bytes[..], BranchId::Nu8).unwrap();
         assert_eq!(parsed.version(), TxVersion::V7);
         let mut rewritten = Vec::new();
         parsed.write(&mut rewritten).unwrap();

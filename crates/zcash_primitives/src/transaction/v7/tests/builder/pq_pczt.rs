@@ -26,7 +26,7 @@ use zcash_protocol::{
     value::{ZatBalance, Zatoshis},
 };
 
-use super::{NU7_1, network, pq_key, round_trip, standard};
+use super::{NU8, network, pq_key, round_trip, standard};
 use crate::transaction::{
     Authorization, Authorized, Transaction, TransactionData, TxVersion,
     builder::{Builder, PcztParts, PqSignatureError, PqSigningRequest},
@@ -64,7 +64,7 @@ fn builder(
     with_transparent: bool,
 ) -> (Builder<LocalNetwork, ()>, TransparentSigningSet, Spent) {
     let mut signing_set = TransparentSigningSet::new();
-    let mut builder = Builder::new(network(), NU7_1.into(), standard(None));
+    let mut builder = Builder::new(network(), NU8.into(), standard(None));
     let mut transparent_coins = Vec::new();
     if with_transparent {
         let pubkey = signing_set.add_key(transparent_key());

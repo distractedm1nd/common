@@ -73,7 +73,7 @@ pub const NU7_DEFAULT_TX_EXPIRY_DELTA: u32 =
     consensus::NU7_POW_TARGET_SPACING_RATIO * PRE_NU7_DEFAULT_TX_EXPIRY_DELTA;
 
 /// ZIP 223's default expiry delta at 20 seconds per block (about 50 minutes).
-pub const NU7_1_DEFAULT_TX_EXPIRY_DELTA: u32 = 150;
+pub const NU8_DEFAULT_TX_EXPIRY_DELTA: u32 = 150;
 
 /// Returns the ordinary transaction expiry delta at the candidate inclusion height.
 /// Explicit expiry overrides and coinbase expiry are independent of this default.
@@ -81,8 +81,8 @@ pub fn default_tx_expiry_delta<P: consensus::Parameters>(
     params: &P,
     target_height: BlockHeight,
 ) -> u32 {
-    if params.is_nu_active(consensus::NetworkUpgrade::Nu7_1, target_height) {
-        NU7_1_DEFAULT_TX_EXPIRY_DELTA
+    if params.is_nu_active(consensus::NetworkUpgrade::Nu8, target_height) {
+        NU8_DEFAULT_TX_EXPIRY_DELTA
     } else if consensus::nu7_activation_height(params).is_some_and(|h| h <= target_height) {
         NU7_DEFAULT_TX_EXPIRY_DELTA
     } else {
@@ -102,12 +102,12 @@ pub fn check_shielded_budget<P: consensus::Parameters>(
     ironwood_actions: usize,
 ) -> Result<(), &'static str> {
     let (sapling_limit, orchard_limit, combined_limit) =
-        if params.is_nu_active(consensus::NetworkUpgrade::Nu7_1, target_height) {
+        if params.is_nu_active(consensus::NetworkUpgrade::Nu8, target_height) {
             // ZIP 223 scales each ZIP 218 limit by 4/5 at 20-second spacing.
             (
-                consensus::NU7_1_SAPLING_BLOCK_IO_LIMIT,
-                consensus::NU7_1_ORCHARD_PROTOCOL_BLOCK_ACTION_LIMIT,
-                consensus::NU7_1_GLOBAL_SHIELDED_BUDGET,
+                consensus::NU8_SAPLING_BLOCK_IO_LIMIT,
+                consensus::NU8_ORCHARD_PROTOCOL_BLOCK_ACTION_LIMIT,
+                consensus::NU8_GLOBAL_SHIELDED_BUDGET,
             )
         } else if consensus::nu7_activation_height(params).is_some_and(|h| h <= target_height) {
             (
@@ -1199,7 +1199,7 @@ impl<P, U> Builder<P, U> {
             .map_or_else(|| &[][..], |b| b.outputs())
     }
 
-    /// At NU7.1 a wallet can send v5 unless the transaction needs Ironwood or pays a
+    /// At NU8 a wallet can send v5 unless the transaction needs Ironwood or pays a
     /// post-quantum output, which needs v7.
     #[cfg(any(feature = "circuits", feature = "pczt"))]
     fn transaction_version<FE>(&self) -> Result<TxVersion, Error<FE>> {
@@ -1207,7 +1207,7 @@ impl<P, U> Builder<P, U> {
             Ok(version)
         } else if self.has_pq_parts() {
             Ok(TxVersion::V7)
-        } else if self.consensus_branch_id == BranchId::Nu7_1
+        } else if self.consensus_branch_id == BranchId::Nu8
             && !self.build_config.is_coinbase()
             && orchard_action_count(self.ironwood_builder.as_ref())
                 .map_err(|e| Error::Fee(FeeError::Bundle(e)))?
@@ -1329,7 +1329,7 @@ impl<P: consensus::Parameters> Builder<P, ()> {
     /// # Default values
     ///
     /// The expiry height will be set to the given height plus the default transaction
-    /// expiry delta (40 blocks before NU7, 120 at NU7, and 150 at NU7.1).
+    /// expiry delta (40 blocks before NU7, 120 at NU7, and 150 at NU8).
     pub fn new(params: P, target_height: BlockHeight, build_config: BuildConfig) -> Self {
         let consensus_branch_id = BranchId::for_height(&params, target_height);
         // Historical bundle versions remain available to readers; construction
@@ -2876,7 +2876,7 @@ mod tests {
     #[cfg(feature = "circuits")]
     fn wallet_policy_follows_the_active_spacing_even_when_local_upgrades_coincide() {
         use zcash_protocol::zip318::BlockSpacing;
-        for (nu7, nu7_1, middle_expiry, middle_seconds) in [
+        for (nu7, nu8, middle_expiry, middle_seconds) in [
             (None, 12, 150, 20),
             (Some(12), 12, 150, 20),
             (Some(13), 12, 150, 20),
@@ -2884,7 +2884,7 @@ mod tests {
         ] {
             let mut network = nu7_test_network();
             network.nu7 = nu7.map(Into::into);
-            network.nu7_1 = Some(nu7_1.into());
+            network.nu8 = Some(nu8.into());
             let spacing = BlockSpacing::for_network(&network);
             for (height, expiry, seconds) in [
                 (11, 40, 75),
@@ -2910,7 +2910,7 @@ mod tests {
     #[cfg(feature = "circuits")]
     fn twenty_second_shielded_limits_apply_at_candidate_height() {
         let mut network = nu7_test_network();
-        network.nu7_1 = Some(20u32.into());
+        network.nu8 = Some(20u32.into());
         for (spends, outputs, orchard, ironwood, allowed) in [
             (239, 1, 24, 0, true),
             (240, 1, 0, 0, false),
@@ -3140,7 +3140,7 @@ mod tests {
         let mut params = nu7_test_network();
         let activation = params.activation_height(NetworkUpgrade::Nu7).unwrap();
         let twenty_seconds = activation + 10;
-        params.nu7_1 = Some(twenty_seconds);
+        params.nu8 = Some(twenty_seconds);
         for (target, delta) in [
             (activation - 1, 40),
             (activation, 120),
@@ -3227,7 +3227,7 @@ mod tests {
             nu6_2: Some(BlockHeight::from_u32(9)),
             nu6_3: Some(BlockHeight::from_u32(10)),
             nu7: None,
-            nu7_1: None,
+            nu8: None,
         }
     }
 
@@ -3247,7 +3247,7 @@ mod tests {
             nu6_2: Some(BlockHeight::from_u32(9)),
             nu6_3: Some(BlockHeight::from_u32(10)),
             nu7: Some(BlockHeight::from_u32(11)),
-            nu7_1: None,
+            nu8: None,
         }
     }
 
@@ -3425,11 +3425,11 @@ mod tests {
 
     #[test]
     #[cfg(all(feature = "circuits", feature = "transparent-inputs"))]
-    fn nu7_1_transparent_pczt_uses_v5_unless_v6_is_requested() {
+    fn nu8_transparent_pczt_uses_v5_unless_v6_is_requested() {
         use ::transparent::keys::NonHardenedChildIndex;
 
         let mut network = nu7_test_network();
-        network.nu7_1 = Some(12u32.into());
+        network.nu8 = Some(12u32.into());
         for explicit_version in [None, Some(TxVersion::V6)] {
             let mut builder = Builder::new(
                 network,
@@ -3486,7 +3486,7 @@ mod tests {
             );
             assert_eq!(
                 res.pczt_parts.consensus_branch_id,
-                zcash_protocol::consensus::BranchId::Nu7_1
+                zcash_protocol::consensus::BranchId::Nu8
             );
         }
     }
@@ -3529,9 +3529,9 @@ mod tests {
 
     #[test]
     #[cfg(feature = "circuits")]
-    fn required_ironwood_padding_needs_v6_at_nu7_1() {
+    fn required_ironwood_padding_needs_v6_at_nu8() {
         let mut network = nu7_test_network();
-        network.nu7_1 = Some(12u32.into());
+        network.nu8 = Some(12u32.into());
         let mut builder = Builder::new(
             network,
             12u32.into(),
@@ -3559,9 +3559,9 @@ mod tests {
 
     #[test]
     #[cfg(all(feature = "circuits", feature = "pczt"))]
-    fn build_for_pczt_accepts_ironwood_under_nu7_1() {
+    fn build_for_pczt_accepts_ironwood_under_nu8() {
         let mut network = nu7_test_network();
-        network.nu7_1 = Some(12u32.into());
+        network.nu8 = Some(12u32.into());
         let mut builder = Builder::new(
             network,
             12u32.into(),

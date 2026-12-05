@@ -67,7 +67,7 @@ fn transaction(key: &[u8]) -> TransactionData<TestUnauthorized> {
 }
 
 fn transaction_with_program(code: &Code) -> TransactionData<TestUnauthorized> {
-    spending_transaction(TxVersion::V7, BranchId::Nu7_1, code, 1)
+    spending_transaction(TxVersion::V7, BranchId::Nu8, code, 1)
 }
 
 /// A transaction of `version` with `inputs` transparent inputs, each spending its own
@@ -224,7 +224,7 @@ mod output_spends {
 
     /// A v7 transaction whose `inputs` inputs each spend an output committing to `body`.
     fn v7_transaction(body: &Code, inputs: u32) -> Fixture {
-        transaction_of(TxVersion::V7, BranchId::Nu7_1, body, inputs)
+        transaction_of(TxVersion::V7, BranchId::Nu8, body, inputs)
     }
 
     /// A v7 transaction whose transparent bundle has `inputs` post-quantum inputs, each
@@ -513,7 +513,7 @@ mod output_spends {
         let body = program(&key.public_key());
         let old_shape = old_output_shape(&body);
         for version in [TxVersion::V5, TxVersion::V6, TxVersion::V7] {
-            let tx = spending_transaction(version, BranchId::Nu7_1, &old_shape, 1);
+            let tx = spending_transaction(version, BranchId::Nu8, &old_shape, 1);
             let spent = TxOut::new(Zatoshis::const_from_u64(100), Script(old_shape.clone()));
             assert_eq!(
                 tx.prepare_pq_inputs(&[spent], &[]).err(),
@@ -709,12 +709,12 @@ mod output_spends {
         )
         .expect("the same parts met the v7 bundle rules when the fixture built them")
         .freeze()
-        .expect("a v7 transaction under NU7.1 can be identified");
+        .expect("a v7 transaction under NU8 can be identified");
 
         let mut wire = Vec::new();
         authorized.write(&mut wire).unwrap();
         assert!(wire.len() > input.len());
-        let parsed = Transaction::read(&wire[..], BranchId::Nu7_1).unwrap();
+        let parsed = Transaction::read(&wire[..], BranchId::Nu8).unwrap();
         let mut rewritten = Vec::new();
         parsed.write(&mut rewritten).unwrap();
         assert_eq!(rewritten, wire);
