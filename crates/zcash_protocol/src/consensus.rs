@@ -517,6 +517,7 @@ impl Parameters for MainNetwork {
             NetworkUpgrade::Nu6_2 => Some(BlockHeight(3_364_600)),
             NetworkUpgrade::Nu6_3 => Some(BlockHeight(3_428_143)),
             NetworkUpgrade::Nu7 => Some(BlockHeight(3_543_405)),
+            NetworkUpgrade::Nu8 => None,
         }
     }
 }
@@ -546,6 +547,7 @@ impl Parameters for TestNetwork {
             NetworkUpgrade::Nu6_2 => Some(BlockHeight(4_052_000)),
             NetworkUpgrade::Nu6_3 => Some(BlockHeight(4_134_000)),
             NetworkUpgrade::Nu7 => Some(BlockHeight(4_465_026)),
+            NetworkUpgrade::Nu8 => None,
         }
     }
 }
@@ -623,6 +625,10 @@ pub enum NetworkUpgrade {
     ///
     /// [Nu7]: https://z.cash/upgrade/nu7/
     Nu7,
+    /// The [Nu8] network upgrade.
+    ///
+    /// [Nu8]: https://z.cash/upgrade/nu8/
+    Nu8,
 }
 
 impl fmt::Display for NetworkUpgrade {
@@ -639,6 +645,7 @@ impl fmt::Display for NetworkUpgrade {
             NetworkUpgrade::Nu6_2 => write!(f, "Nu6.2"),
             NetworkUpgrade::Nu6_3 => write!(f, "Nu6.3"),
             NetworkUpgrade::Nu7 => write!(f, "Nu7"),
+            NetworkUpgrade::Nu8 => write!(f, "Nu8"),
         }
     }
 }
@@ -660,6 +667,7 @@ impl NetworkUpgrade {
             NetworkUpgrade::Nu6_2 => BranchId::Nu6_2,
             NetworkUpgrade::Nu6_3 => BranchId::Nu6_3,
             NetworkUpgrade::Nu7 => BranchId::Nu7,
+            NetworkUpgrade::Nu8 => BranchId::Nu8,
         }
     }
 }
@@ -680,6 +688,7 @@ const UPGRADES_IN_ORDER: &[NetworkUpgrade] = &[
     NetworkUpgrade::Nu6_2,
     NetworkUpgrade::Nu6_3,
     NetworkUpgrade::Nu7,
+    NetworkUpgrade::Nu8,
 ];
 
 /// The "grace period" defined in [ZIP 212].
@@ -735,9 +744,12 @@ pub enum BranchId {
     Nu6_3,
     /// The consensus rules to be deployed by [`NetworkUpgrade::Nu7`].
     Nu7,
+    /// The consensus rules to be deployed by [`NetworkUpgrade::Nu8`].
+    Nu8,
 }
 
 const NU7_BRANCH_ID: u32 = 0x7719_0ad9;
+const NU8_BRANCH_ID: u32 = 0x42e1_3092;
 
 impl TryFrom<u32> for BranchId {
     type Error = &'static str;
@@ -756,6 +768,7 @@ impl TryFrom<u32> for BranchId {
             0x5437_f330 => Ok(BranchId::Nu6_2),
             0x37a5_165b => Ok(BranchId::Nu6_3),
             NU7_BRANCH_ID => Ok(BranchId::Nu7),
+            NU8_BRANCH_ID => Ok(BranchId::Nu8),
             _ => Err("Unknown consensus branch ID"),
         }
     }
@@ -776,6 +789,7 @@ impl From<BranchId> for u32 {
             BranchId::Nu6_2 => 0x5437_f330,
             BranchId::Nu6_3 => 0x37a5_165b,
             BranchId::Nu7 => NU7_BRANCH_ID,
+            BranchId::Nu8 => NU8_BRANCH_ID,
         }
     }
 }
@@ -814,6 +828,7 @@ impl BranchId {
             BranchId::Nu6_2 => NetworkUpgrade::Nu6_2,
             BranchId::Nu6_3 => NetworkUpgrade::Nu6_3,
             BranchId::Nu7 => NetworkUpgrade::Nu7,
+            BranchId::Nu8 => NetworkUpgrade::Nu8,
         })
     }
 
@@ -869,7 +884,7 @@ impl BranchId {
             Sprout | Overwinter | Sapling | Blossom | Heartwood | Canopy | Nu5 | Nu6 | Nu6_1
             | Nu6_2 => true,
             BranchId::Nu6_3 => true,
-            BranchId::Nu7 => false,
+            BranchId::Nu7 | BranchId::Nu8 => false,
         }
     }
 
@@ -880,7 +895,7 @@ impl BranchId {
             Sprout | Overwinter => false,
             Sapling | Blossom | Heartwood | Canopy | Nu5 | Nu6 | Nu6_1 | Nu6_2 => true,
             BranchId::Nu6_3 => true,
-            BranchId::Nu7 => true,
+            BranchId::Nu7 | BranchId::Nu8 => true,
         }
     }
 
@@ -891,7 +906,7 @@ impl BranchId {
             Sprout | Overwinter | Sapling | Blossom | Heartwood | Canopy => false,
             Nu5 | Nu6 | Nu6_1 | Nu6_2 => true,
             BranchId::Nu6_3 => true,
-            BranchId::Nu7 => true,
+            BranchId::Nu7 | BranchId::Nu8 => true,
         }
     }
 
@@ -905,7 +920,7 @@ impl BranchId {
             Nu5 | Nu6 | Nu6_1 => Some(OrchardProtocolRevision::InsecureV1),
             Nu6_2 => Some(OrchardProtocolRevision::V2),
             Nu6_3 => Some(OrchardProtocolRevision::V3),
-            Nu7 => Some(OrchardProtocolRevision::V3),
+            Nu7 | Nu8 => Some(OrchardProtocolRevision::V3),
         }
     }
 }
@@ -954,6 +969,7 @@ pub mod testing {
             BranchId::Nu6_2,
             BranchId::Nu6_3,
             BranchId::Nu7,
+            BranchId::Nu8,
         ])
     }
 
@@ -1074,6 +1090,8 @@ mod tests {
         assert_eq!(BranchId::try_from(0), Ok(BranchId::Sprout));
         assert_eq!(BranchId::try_from(0x7719_0ad9), Ok(BranchId::Nu7));
         assert_eq!(u32::from(BranchId::Nu7), 0x7719_0ad9);
+        assert_eq!(BranchId::try_from(0x42e1_3092), Ok(BranchId::Nu8));
+        assert_eq!(u32::from(BranchId::Nu8), 0x42e1_3092);
         assert!(BranchId::try_from(0x7719_0ad8).is_err());
         assert!(BranchId::try_from(1).is_err());
     }
@@ -1161,6 +1179,10 @@ mod tests {
         );
         assert_eq!(
             BranchId::Nu7.orchard_protocol_revision(),
+            Some(OrchardProtocolRevision::V3)
+        );
+        assert_eq!(
+            BranchId::Nu8.orchard_protocol_revision(),
             Some(OrchardProtocolRevision::V3)
         );
     }
